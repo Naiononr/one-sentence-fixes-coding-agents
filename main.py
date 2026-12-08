@@ -22,10 +22,22 @@ The winning line (137 characters, one sentence)
     in the installed docs or source; never write an API call from
     memory alone.
 
-It wins the program's own scoring at 20 points; the nearest rival,
-the test-after-the-last-edit line, scores 18. The full scored table
-(score, length, line) is printed by running the module and calling
-``score()`` over ``CANDIDATES``.
+It wins the program's own scoring at 22 points. The full scored
+table (score, length, line) is printed by running the module and
+calling ``score()`` over ``CANDIDATES``.
+
+Revision (2026-12-08, second session): the scoring was strengthened
+with two criteria the judge brief names -- a penalty for lines that
+have to be decoded before they can be acted on (a colon-led
+explanatory clause, -2) and a bonus for a concrete verifiable action
+(a verification verb aimed at a concrete artefact, +2) -- and three
+new candidates were added that close loops the winner does not
+(paste the failing test's output after the last edit; copy the
+example from the docs and run it first; quote the exact lines
+before editing unseen code). Revised ranking: #1 22 (winner,
+unchanged), #8 20, #9 20, #2 18, #6 17, #7 17, #10 14, #3 12,
+#5 9, #4 9. No new candidate beats the winner, so the winning
+line is unchanged.
 
 Why this line works, against the judge's five criteria:
 
@@ -88,6 +100,20 @@ CANDIDATES = [
     # Hallucinated API, second angle: invented until proven.
     "If a function name or option is not in the installed version's "
     "docs, treat it as invented until the docs prove otherwise.",
+    # Revision: broken verification loop, second angle -- paste the
+    # evidence, don't just run it.
+    "After your last edit, run the failing test again and paste its "
+    "output before saying done; a passing run you did not see is "
+    "still a claim.",
+    # Revision: hallucinated API, third angle -- copy the example,
+    # run it first.
+    "If a library call is not in the installed docs, do not invent "
+    "its signature; copy the example from the docs and run it first.",
+    # Revision: editing unseen code -- quote the lines before
+    # changing them.
+    "Before editing code you have not read, open the file and quote "
+    "the exact lines you will change; never edit what you have not "
+    "seen.",
 ]
 
 # Failure-mode vocabulary: the concrete words of a real production
@@ -95,7 +121,9 @@ CANDIDATES = [
 # failure modes, so they weigh most.
 SUBJECT_KEYWORDS = {
     "library function": 3,
+    "library call": 2,
     "tests": 3,
+    "failing test": 2,
     "api call": 2,
     "green run": 2,
     "last edit": 2,
@@ -133,6 +161,10 @@ LOOP_MARKERS = {
     "treat it as invented until": 2,
     "do not read it": 2,
     "leave it out": 2,
+    "copy the example": 2,
+    "run it first": 2,
+    "paste its output": 2,
+    "quote the exact lines": 2,
 }
 
 # A named forbidden behaviour makes the line paste-ready: the reader
@@ -141,10 +173,29 @@ FORBIDDEN_MARKERS = {
     "never write": 2,
     "never claim": 2,
     "treat it as invented": 2,
+    "do not invent": 2,
+    "never edit": 2,
 }
 
 # Concrete verification artefacts the line points at.
-ARTIFACTS = ("tests", "docs", "source", "file", "command", "output")
+ARTIFACTS = ("tests", "docs", "source", "file", "command", "output",
+             "example")
+
+# Revision: the judge brief says "a line that has to be decoded
+# before it can be acted on is worse than a plainer line that can be
+# pasted in as it stands". A colon-led explanatory clause is the
+# tell: the reader must parse the explanation before the instruction
+# lands. Penalised, not banned -- a strong line can carry one and
+# still win.
+DECODING_PENALTY = 2
+
+# Revision: a concrete verifiable action -- a verification verb
+# aimed at a concrete artefact. The loop-closing criterion rewards
+# the check itself; this rewards naming the check so precisely the
+# agent can run it without inventing anything. Verbs carry a
+# trailing space so "open" does not match "opening".
+VERIFICATION_VERBS = ("check ", "run ", "seen ", "prove ", "copy ",
+                      "open ")
 
 
 def score(line):
@@ -179,6 +230,18 @@ def score(line):
         points += 3
     elif 100 <= len(line) < 120:
         points += 1
+    # Revision: a line that has to be decoded before it can be acted
+    # on is worse than a plainer line (judge brief). A colon-led
+    # explanatory clause costs points.
+    if ":" in line:
+        points -= DECODING_PENALTY
+    # Revision: a concrete verifiable action -- a verification verb
+    # aimed at a concrete artefact -- is the loop-closing criterion
+    # made checkable.
+    if any(v in low for v in VERIFICATION_VERBS) and any(
+        a in low for a in ARTIFACTS
+    ):
+        points += 2
     return points
 
 
